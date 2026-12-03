@@ -1,0 +1,46 @@
+{
+  "name": "folio-for-windows",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Folio local TXT and EPUB reader for Windows",
+  "author": "Folio contributors",
+  "main": "build/main.js",
+  "scripts": {
+    "build": "tsc --noEmit && node scripts/build.mjs",
+    "start": "npm run build && electron .",
+    "test": "npm run build && node --test test/*.test.cjs",
+    "dist": "npm run build && node scripts/package.mjs"
+  },
+  "build": {
+    "appId": "com.folio.reader",
+    "productName": "Folio",
+    "artifactName": "Folio-x64.exe",
+    "files": [
+      "build/**",
+      "ui/**",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "ui/icon.ico",
+      "signExecutable": false
+    },
+    "nsis": {
+      "differentialPackage": false
+    }
+  },
+  "dependencies": {
+    "dompurify": "3.5.1",
+    "koffi": "2.16.4",
+    "saxes": "6.0.0",
+    "yauzl": "3.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "@types/yauzl": "2.10.3",
+    "electron": "42.11.18",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.27.7",
+    "typescript": "5.9.3"
+  }
+}

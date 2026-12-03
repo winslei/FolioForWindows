@@ -1,0 +1,86 @@
+name: Windows x64
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-x64:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist
+      - run: ./scripts/check-portable.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Folio-x64
+          path: dist/Folio-x64.exe
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    needs: windows-x64
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Detect package version change
+        id: version
+        env:
+          PREVIOUS_SHA: ${{ github.event.before }}
+        run: |
+          version="$(node -p 'require("./package.json").version')"
+          if [[ ! "$PREVIOUS_SHA" =~ ^0+$ ]] && git cat-file -e "$PREVIOUS_SHA:package.json" 2>/dev/null; then
+            previous="$(git show "$PREVIOUS_SHA:package.json" | node -p 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).version')"
+            if [[ "$version" == "$previous" ]]; then
+              exit 0
+            fi
+          fi
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo '::error::Use an X.Y.Z version in package.json.'
+            exit 1
+          fi
+          echo "number=$version" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/download-artifact@v4
+        if: steps.version.outputs.number != ''
+        with:
+          name: Folio-x64
+
+      - name: Publish GitHub Release
+        if: steps.version.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ steps.version.outputs.number }}
+        run: |
+          tag="v$RELEASE_VERSION"
+          if git show-ref --verify --quiet "refs/tags/$tag"; then
+            if [[ "$(git rev-parse "refs/tags/$tag^{commit}")" != "$GITHUB_SHA" ]]; then
+              echo "::error::Tag $tag already points to a different commit."
+              exit 1
+            fi
+          else
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+              -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --silent
+          fi
+          gh release create "$tag" Folio-x64.exe \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --title "Folio $RELEASE_VERSION" \
+            --generate-notes \
+            --notes '适用于 Windows 11 x64。下载 Folio-x64.exe 后双击运行，无需安装。此便携版未签名。'
