@@ -1,6 +1,6 @@
 # Folio for Windows
 
-Folio 是面向 Windows 11 x64 的本地 TXT、EPUB 阅读器。首版以 Folio for Mac 1.0.0 为功能基线。
+Folio 是面向 Windows 11 x64 的本地 TXT、EPUB 阅读器。
 
 ## 使用
 
